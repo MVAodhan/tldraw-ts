@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useConvexQuery } from '@convex-dev/react-query'
+import { useConvexAuth, useAuthActions } from '@convex-dev/auth/react'
 import {
   ArrowRight,
   PenLine,
@@ -8,24 +8,12 @@ import {
   Sparkles,
   Layers,
   Share2,
+  LogOut,
 } from 'lucide-react'
-import { api } from '../../convex/_generated/api'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
 export const Route = createFileRoute('/')({ component: App })
-
-function ConvexSmokeTest() {
-  const ping = useConvexQuery(api.ping.ping, {})
-  return (
-    <div className="mt-16 rounded-xl border border-border bg-card px-5 py-4 text-sm font-medium text-foreground">
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        Smoke test
-      </span>
-      Convex connection: {ping ?? 'loading…'}
-    </div>
-  )
-}
 
 const navLinks: (
   | { label: string; href: string }
@@ -76,6 +64,9 @@ const steps = [
 ]
 
 function App() {
+  const { isAuthenticated } = useConvexAuth()
+  const { signOut } = useAuthActions()
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       {/* Sticky nav */}
@@ -114,9 +105,33 @@ function App() {
           </div>
 
           <div className="ml-auto hidden items-center gap-2 sm:flex">
-            <Button render={<a href="/dashboard" />} variant="default" size="sm">
-              Open dashboard
-            </Button>
+            {isAuthenticated ? (
+              <>
+                <Button
+                  render={<a href="/dashboard" />}
+                  variant="default"
+                  size="sm"
+                >
+                  Open dashboard
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => signOut()}
+                >
+                  <LogOut className="size-4" />
+                  Sign out
+                </Button>
+              </>
+            ) : (
+              <Button
+                render={<a href="/sign-in" />}
+                variant="default"
+                size="sm"
+              >
+                Sign in
+              </Button>
+            )}
           </div>
         </nav>
       </header>
@@ -250,8 +265,6 @@ function App() {
             Built on TanStack Start · Convex · tldraw
           </p>
         </footer>
-
-        <ConvexSmokeTest />
       </div>
     </main>
   )
