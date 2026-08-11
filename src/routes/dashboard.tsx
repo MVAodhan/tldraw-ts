@@ -1,0 +1,234 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { useConvexQuery, useConvexMutation } from '@convex-dev/react-query'
+import { api } from 'convex/_generated/api'
+import type { Doc } from 'convex/_generated/dataModel'
+import { useRequireAuth } from '@/lib/use-require-auth'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Plus,
+  Loader2,
+  Trash2,
+  FolderKanban,
+  Sparkles,
+  ArrowRight,
+} from 'lucide-react'
+
+export const Route = createFileRoute('/dashboard')({
+  component: DashboardPage,
+})
+
+function DashboardPage() {
+  const authed = useRequireAuth()
+
+  if (!authed) {
+    return null
+  }
+
+  return <Dashboard />
+}
+
+function Dashboard() {
+  const projects = useConvexQuery(api.projects.list, {})
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const createProject = useConvexMutation(api.projects.create)
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setCreating(true)
+    try {
+      await createProject({ name, description: description || undefined })
+      setName('')
+      setDescription('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-lg">
+        <nav className="mx-auto flex w-full max-w-6xl items-center gap-4 px-4 py-3 sm:py-4">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-foreground no-underline"
+          >
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Sparkles className="size-4" />
+            </span>
+            Talk Planner
+          </Link>
+          <div className="ml-auto">
+            <Link
+              to="/"
+              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              ← Back to home
+            </Link>
+          </div>
+        </nav>
+      </header>
+
+      <div className="mx-auto w-full max-w-6xl px-4 py-10">
+        <div className="mb-8">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Dashboard
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Your rooms
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            One room per talk. Create a room to start sketching.
+          </p>
+        </div>
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* New project form */}
+          <form
+            onSubmit={handleCreate}
+            className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1"
+          >
+            <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+              <Plus className="size-4 text-primary" />
+              New room
+            </h2>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="name"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Name
+                </label>
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Q3 All-hands kickoff"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="description"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Description <span className="text-muted-foreground">(optional)</span>
+                </label>
+                <Textarea
+                  id="description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="What's this talk about?"
+                  rows={3}
+                />
+              </div>
+              {error && (
+                <p className="text-sm font-medium text-destructive">{error}</p>
+              )}
+              <Button type="submit" disabled={creating} className="w-full">
+                {creating && <Loader2 className="size-4 animate-spin" />}
+                Create room
+              </Button>
+            </div>
+          </form>
+
+          {/* Project list */}
+          <div className="order-1 lg:order-2">
+            {projects === undefined ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                Loading rooms…
+              </div>
+            ) : projects.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+                <FolderKanban className="mb-4 size-10 text-muted-foreground" />
+                <h3 className="mb-1 text-base font-semibold">No rooms yet</h3>
+                <p className="m-0 max-w-xs text-sm text-muted-foreground">
+                  Create your first room on the left to start planning a talk.
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {projects.map((project) => (
+                  <ProjectCard key={project._id} project={project} />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+function ProjectCard({ project }: { project: Doc<'projects'> }) {
+  const removeProject = useConvexMutation(api.projects.remove)
+  const [removing, setRemoving] = useState(false)
+
+  const handleRemove = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!window.confirm(`Delete "${project.name}"? This cannot be undone.`)) {
+      return
+    }
+    setRemoving(true)
+    try {
+      await removeProject({ id: project._id })
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  return (
+    <li>
+      <Link
+        to="/project/$id"
+        params={{ id: project._id }}
+        className="group flex items-start gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40"
+      >
+        <div className="min-w-0 flex-1">
+          <h3 className="mb-1 truncate text-base font-semibold text-foreground">
+            {project.name}
+          </h3>
+          {project.description ? (
+            <p className="m-0 line-clamp-2 text-sm text-muted-foreground">
+              {project.description}
+            </p>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground/60">No description</p>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            Updated {new Date(project.updatedAt).toLocaleString()}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Delete ${project.name}`}
+            disabled={removing}
+            onClick={handleRemove}
+            className="text-muted-foreground hover:text-destructive"
+          >
+            {removing ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Trash2 className="size-4" />
+            )}
+          </Button>
+          <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </div>
+      </Link>
+    </li>
+  )
+}

@@ -221,20 +221,28 @@ export default defineSchema({
 
 > **Implementation note:** We implement this with a single `projects` table (owner-scoped) rather than the `rooms` + `roomMembers` split from §2. This is simpler and sufficient for single-owner projects; the `roomMembers`/`roomOps` tables can be added later when sharing (Phase 5) and realtime (Phase 4) land. The `projects` table stores the tldraw snapshot as a JSON string.
 
-- [ ] Extend `convex/schema.ts`: `projects` table (ownerId, name, description, snapshot, updatedAt) with `by_owner` + `by_owner_updated` indexes
-- [ ] `convex/projects.ts`:
-  - [ ] `create` mutation (inserts project owned by current user, via `getAuthUserId`)
-  - [ ] `list` query (projects where current user is owner — reactive)
-  - [ ] `get` query (single project by id, owner-scoped)
-  - [ ] `update`, `saveSnapshot`, `remove` mutations (owner only)
-- [ ] Dashboard UI at `/dashboard`:
-  - [ ] Project list with live updates (`useConvexQuery(api.projects.list)`)
-  - [ ] "New project" form (name + optional description)
-  - [ ] Project cards linking to `/project/$id` + delete button
-- [ ] Route `/project/$id`: load project via `api.projects.get`, render tldraw with the project's snapshot
-  - [ ] Use `createTLStore` + `loadSnapshot(store, JSON.parse(project.snapshot))` and pass `store` to `<Tldraw store={store} />`
+- [x] Extend `convex/schema.ts`: `projects` table (ownerId, name, description, snapshot, updatedAt) with `by_owner` + `by_owner_updated` indexes
+- [x] `convex/projects.ts`:
+  - [x] `create` mutation (inserts project owned by current user, via `getAuthUserId`)
+  - [x] `list` query (projects where current user is owner — reactive)
+  - [x] `get` query (single project by id, owner-scoped)
+  - [x] `update`, `saveSnapshot`, `remove` mutations (owner only)
+- [x] Dashboard UI at `/dashboard`:
+  - [x] Project list with live updates (`useConvexQuery(api.projects.list)`)
+  - [x] "New project" form (name + optional description)
+  - [x] Project cards linking to `/project/$id` + delete button
+- [x] Route `/project/$id`: load project via `api.projects.get`, render tldraw with the project's snapshot
+  - [x] Use `createTLStore` + `loadSnapshot(store, JSON.parse(project.snapshot))` and pass `store` to `<Tldraw store={store} />`
 - [ ] Verify: create project → appears in list → opens with empty canvas
 - [ ] Commit checkpoint
+
+**Notes for the next agent:**
+- The `convex/_generated/api` import needs a tsconfig path mapping. Added `"convex/*": ["./convex/*"]` to `paths` in `tsconfig.json` (otherwise `convex/_generated/api` resolves to the npm `convex` package, which has no `_generated`).
+- `/dashboard` was added to `src/routeTree.gen.ts` **manually** (the `pnpm generate-routes` command was denied in the sandbox). Re-run `pnpm generate-routes` (or `npx tsr generate`) when possible to confirm the generated file matches.
+- `sign-in.$.tsx` now navigates to `/dashboard` after sign-in (was the `TODO(Phase 2)`).
+- The landing page (`index.tsx`) now uses typed `<Link to="/dashboard" />` for its dashboard CTAs (the route now exists).
+- `projects.get` returns `null` when the project is missing or not owned by the caller; `project.$id.tsx` renders a "Room not found" state for that case.
+- The tldraw snapshot is loaded into the store via `loadSnapshot(store, JSON.parse(project.snapshot))` in a `useEffect`; saving is Phase 3.
 
 **State of the world after**: projects exist and load (with saved snapshots), but edits are not saved yet (Phase 3).
 
@@ -333,8 +341,8 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 | Phase | Name | Status |
 | ----- | ---- | ------ |
 | 0 | Convex project setup | ✅ Done |
-| 1 | Authentication (Convex Auth) | ⬜ Not started |
-| 2 | Rooms & dashboard | ⬜ Not started |
+| 1 | Authentication (Convex Auth) | ✅ Done |
+| 2 | Rooms & dashboard | 🔄 In progress |
 | 3 | Snapshot persistence | ⬜ Not started |
 | 4 | Realtime collaboration | ⬜ Not started |
 | 5 | Sharing & permissions | ⬜ Not started |

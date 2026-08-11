@@ -26,8 +26,7 @@ function SignInPage() {
     setSubmitting(true)
     try {
       await signIn('password', { email, password, flow: mode })
-      // TODO(Phase 2): navigate to `/dashboard` once that route exists
-      navigate({ to: '/' })
+      navigate({ to: '/dashboard' })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong')
     } finally {

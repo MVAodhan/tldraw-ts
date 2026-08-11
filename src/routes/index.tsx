@@ -108,7 +108,7 @@ function App() {
             {isAuthenticated ? (
               <>
                 <Button
-                  render={<a href="/dashboard" />}
+                  render={<Link to="/dashboard" />}
                   variant="default"
                   size="sm"
                 >
@@ -159,7 +159,7 @@ function App() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Button render={<a href="/dashboard" />} size="lg">
+            <Button render={<Link to="/dashboard" />} size="lg">
               Open your dashboard
               <ArrowRight className="size-4" />
             </Button>
@@ -252,7 +252,7 @@ function App() {
               Create a room, invite your team, and start sketching.
             </p>
           </div>
-          <Button render={<a href="/dashboard" />} size="lg" className="shrink-0">
+          <Button render={<Link to="/dashboard" />} size="lg" className="shrink-0">
             Open your dashboard
             <ArrowRight className="size-4" />
           </Button>
