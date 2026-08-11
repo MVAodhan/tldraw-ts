@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useEffect, useMemo } from 'react'
-import { Tldraw, createTLStore, loadSnapshot } from 'tldraw'
-import 'tldraw/tldraw.css'
 import { useConvexQuery } from '@convex-dev/react-query'
 import { api } from 'convex/_generated/api'
 import { useRequireAuth } from '@/lib/use-require-auth'
-import { Loader2, Sparkles, ArrowLeft } from 'lucide-react'
+import { useConvexTldrawStore } from '@/lib/use-convex-tldraw-store'
+import { Canvas } from '@/components/Canvas'
+import { Loader2, Sparkles, ArrowLeft, CloudOff } from 'lucide-react'
 
 export const Route = createFileRoute('/project/$id')({
   component: ProjectPage,
@@ -16,19 +15,9 @@ function ProjectPage() {
   const authed = useRequireAuth()
   const project = useConvexQuery(api.projects.get, { id: id as any })
 
-  // A stable store instance for the lifetime of this route.
-  const store = useMemo(() => createTLStore(), [])
-
-  // Load the saved snapshot into the store once the project data arrives.
-  useEffect(() => {
-    if (project?.snapshot) {
-      try {
-        loadSnapshot(store, JSON.parse(project.snapshot))
-      } catch (err) {
-        console.error('Failed to load project snapshot', err)
-      }
-    }
-  }, [project, store])
+  // The hook borrows a Convex store; it manages the store lifecycle and
+  // persistence. The hook handles a still-loading project.
+  const tldrawStore = useConvexTldrawStore(project)
 
   if (!authed) {
     return null
@@ -49,6 +38,7 @@ function ProjectPage() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
         <div className="text-center">
+          <CloudOff className="mx-auto mb-3 size-8 text-muted-foreground" />
           <h1 className="mb-2 text-2xl font-bold tracking-tight">
             Room not found
           </h1>
@@ -89,7 +79,7 @@ function ProjectPage() {
 
       {/* Canvas */}
       <div className="min-h-0 flex-1">
-        <Tldraw store={store} />
+        <Canvas tldrawStore={tldrawStore} />
       </div>
     </div>
   )

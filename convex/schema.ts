@@ -15,6 +15,16 @@ const schema = defineSchema({
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_updated", ["ownerId", "updatedAt"]),
+
+  // Maps a tldraw asset id (e.g. "asset:...") to its Convex storage ID so we
+  // can delete the underlying file when tldraw removes the asset.
+  assetMetadata: defineTable({
+    assetId: v.string(),
+    projectId: v.id("projects"),
+    storageId: v.id("_storage"),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_asset", ["assetId"]),
 });
 
 export default schema;

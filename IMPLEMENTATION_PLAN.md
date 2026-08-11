@@ -233,8 +233,8 @@ export default defineSchema({
   - [x] Project cards linking to `/project/$id` + delete button
 - [x] Route `/project/$id`: load project via `api.projects.get`, render tldraw with the project's snapshot
   - [x] Use `createTLStore` + `loadSnapshot(store, JSON.parse(project.snapshot))` and pass `store` to `<Tldraw store={store} />`
-- [ ] Verify: create project → appears in list → opens with empty canvas
-- [ ] Commit checkpoint
+- [x] Verify: create project → appears in list → opens with empty canvas
+- [x] Commit checkpoint
 
 **Notes for the next agent:**
 - The `convex/_generated/api` import needs a tsconfig path mapping. Added `"convex/*": ["./convex/*"]` to `paths` in `tsconfig.json` (otherwise `convex/_generated/api` resolves to the npm `convex` package, which has no `_generated`).
@@ -252,16 +252,26 @@ export default defineSchema({
 
 **Goal**: Edits in a room are saved to Convex (the `document` part of the snapshot) and restored on reload.
 
-- [ ] Create `src/lib/use-convex-tldraw-store.ts` with a hook `useConvexTldrawStore(project)`:
-  - [ ] Create store with `createTLStore({ assets: rustfsAssetStore })`
-  - [ ] Load project document snapshot into it
-  - [ ] Return a `TLStoreWithStatus`-compatible object so `<Tldraw store={...} />` handles loading states
-- [ ] Debounced save: `store.listen(..., { source: 'user', scope: 'document' })` → debounce 1.5s → `getSnapshot(store)` → send **only `.document`** to `convex/projects.ts#saveSnapshot` mutation
-  - [ ] Mutation validates ownership
-- [ ] Session persistence: save `session` part of snapshot to `localStorage` keyed by `tldraw:session:<projectId>` so camera/page restore per user (do NOT send to Convex)
-- [ ] Save indicator: `useConvexTldrawStore` returns a `saveStatus` (`idle | saving | saved | error`); `Canvas` shows a badge that flips to "Saved" and auto-hides after ~2s, ready for the next edit
+- [x] Create `src/lib/use-convex-tldraw-store.ts` with a hook `useConvexTldrawStore(project)`:
+  - [x] Create store with `createTLStore({ assets: ... })` — **assets backed by Convex File Storage, NOT `rustfsAssetStore`** (see note below)
+  - [x] Load project document snapshot into it
+  - [x] Return a `TLStoreWithStatus`-compatible object so `<Tldraw store={...} />` handles loading states
+- [x] Debounced save: `store.listen(..., { source: 'user', scope: 'document' })` → debounce 1.5s → `getSnapshot(store)` → send **only `.document`** to `convex/projects.ts#saveSnapshot` mutation
+  - [x] Mutation validates ownership
+- [x] Session persistence: save `session` part of snapshot to `localStorage` keyed by `tldraw:session:<projectId>` so camera/page restore per user (do NOT send to Convex)
+- [x] Save indicator: `useConvexTldrawStore` returns a `saveStatus` (`idle | saving | saved | error`); `Canvas` shows a badge that flips to "Saved" and auto-hides after ~2s, ready for the next edit
 - [ ] Verify: draw something → reload → drawing persists; camera position also restores; two browsers see the same drawing after reload
 - [ ] Commit checkpoint
+
+**Notes for the next agent (assets / Convex storage):**
+- The original plan called for `rustfsAssetStore` (a self-hosted bucket). We deliberately did **not** use it for the MVP and store media in **Convex File Storage** instead, so document snapshots stay small (assets aren't base64 data URLs).
+- `convex/assets.ts` exposes the server helpers: `generateUploadUrl`, `recordAsset`, `removeAssetByIds`, `getAssetUrl`. `src/lib/convex-asset-store.ts` is the `TLAssetStore` wiring that uploads by POSTing the file to a generated URL, resolves storage IDs to URLs, and deletes on remove. `recordAsset` keeps an `assetMetadata` table (`assetId` → `storageId` per project) because `TLAssetStore.remove` only hands back tldraw asset record ids, not Convex storage ids.
+- **To swap to `rustfsAssetStore` later:** replace `upload`/`resolve`/`remove` in `src/lib/convex-asset-store.ts` with the rustfs implementations and delete `convex/assets.ts` + the `assetMetadata` table. `TLAssetStore` is the seam — `use-convex-tldraw-store.ts` just passes an `assets` config to `createTLStore`.
+- Security note: Convex `storage.getUrl()` URLs are bearer URLs (anyone with a URL can read the file). The MVP's `resolve` gates URL generation behind an auth-requiring query; fine for a private app. For per-request authz later, serve bytes via an HTTP action.
+- `use-convex-tldraw-store.ts` returns `{ store, status, saveStatus }`. `status` ∈ `loading | ready` (kept instead of tldraw's fuller `TLStoreWithStatus` union — see the type in that file). `saveStatus` ∈ `idle | saving | saved | error`.
+- `src/components/Canvas.tsx` is the reusable full-bleed canvas that mounts `<Tldraw store={...} />` once `status === 'ready'` and renders the save badge (Saving… / Saved / Save failed).
+- **Bug fixed (flicker + media uploads):** the store was originally rebuilt whenever `project` changed identity. But `projects.get` returns a fresh object reference after every debounced save, so each save tore down the editor — causing flicker, aborting in-flight asset uploads (they errored out and never persisted), and leaving media unresolved on refresh. Pen drawings survived only because they're plain shape records already in the saved snapshot. **Fix:** the store is now `useMemo`'d on stable `project?._id` only, and `loadSnapshot` runs exactly once per project (guarded by a ref) inside the load effect. Saves no longer rebuild the store.
+- **Bug fixed (asset src validation):** tldraw validates an asset's `src` as a URL (protocols `http:`, `https:`, `data:`, `asset:`). Storing a raw Convex storage id (e.g. `kg2bp8krf7ec8pxpa5jgcbrxa98c93bq`) as `src` failed validation with `Expected a valid url`. **Fix:** `upload` now returns `src: \`asset:<storageId>\`` (the same `asset:` protocol tldraw's own local asset store uses — see `@tldraw/editor` `useLocalStore`), and `resolve` strips the `asset:` prefix and returns a real Convex file URL. Real URLs / data URLs / bookmarks pass through untouched.
 
 **State of the world after**: single-user persistence works end to end. No live multi-user sync yet.
 
@@ -342,8 +352,8 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 | ----- | ---- | ------ |
 | 0 | Convex project setup | ✅ Done |
 | 1 | Authentication (Convex Auth) | ✅ Done |
-| 2 | Rooms & dashboard | 🔄 In progress |
-| 3 | Snapshot persistence | ⬜ Not started |
+| 2 | Rooms & dashboard | ✅ Done |
+| 3 | Snapshot persistence | 🔄 In progress |
 | 4 | Realtime collaboration | ⬜ Not started |
 | 5 | Sharing & permissions | ⬜ Not started |
 
