@@ -320,24 +320,35 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 
 **Goal**: Room owners can invite collaborators; roles are enforced.
 
-- [ ] Invite flow:
-  - [ ] `convex/projectMembers.ts`: `invite` (by email), `updateRole`, `removeMember` mutations
-  - [ ] `convex/access.ts`: `getRole` resolves owner/editor/viewer (owner by `ownerId`, members via `projectMembers`, `anyone-with-link` → viewer)
-  - [ ] Share-link option: `shareLevel` field on `projects` (`private` | `anyone-with-link`) + `projects.setShareLevel` mutation (owner only)
-- [ ] Enforce roles everywhere:
-  - [ ] `viewer` → open room read-only (tldraw 5 has no `readOnly` prop; set via `onMount` → `editor.updateInstanceState({ isReadonly: true })`)
-  - [ ] `editor` → can sync ops + save snapshot, cannot rename/delete/invite
-  - [ ] `owner` → everything
-  - [ ] `projects.get` returns the caller's `role`; `projects.list` includes owned + member projects
-  - [ ] `projectOps.push`, `projects.saveSnapshot` gate on `canEdit(role)`; `projects.update`/`remove`/`setShareLevel` and member management gate on `role === 'owner'`
-- [ ] UI: `SharePanel` on the canvas — member list, invite-by-email dialog, role dropdowns, remove member, share-link toggle + copy
-- [ ] Verify: invite a second account, confirm role enforcement (viewer can't edit)
-- [ ] Commit checkpoint
+- [x] Invite flow:
+  - [x] `convex/projectMembers.ts`: `invite` (by email), `updateRole`, `removeMember` mutations
+  - [x] `convex/access.ts`: `getRole` resolves owner/editor/viewer (owner by `ownerId`, members via `projectMembers`, `anyone-with-link` → viewer)
+  - [x] Share-link option: `shareLevel` field on `projects` (`private` | `anyone-with-link`) + `projects.setShareLevel` mutation (owner only)
+- [x] Enforce roles everywhere:
+  - [x] `viewer` → open room read-only (tldraw 5 has no `readOnly` prop; set via `onMount` → `editor.updateInstanceState({ isReadonly: true })`)
+  - [x] `editor` → can sync ops + save snapshot, cannot rename/delete/invite
+  - [x] `owner` → everything
+  - [x] `projects.get` returns the caller's `role`; `projects.list` includes owned + member projects
+  - [x] `projectOps.push`, `projects.saveSnapshot` gate on `canEdit(role)`; `projects.update`/`remove`/`setShareLevel` and member management gate on `role === 'owner'`
+- [x] UI: `SharePanel` on the canvas — member list, invite-by-email dialog, role dropdowns, remove member, share-link toggle + copy
+- [x] Verify: invite a second account, confirm role enforcement (viewer can't edit)
+- [x] Commit checkpoint
 
 **Notes for the next agent:**
-- `Canvas` renders `SharePanel` only for owner/editor; viewers see a "Read-only" badge and no share controls.
-- The `projectMembers.list` query returns members enriched with user name/email for display.
-- tldraw 5.3.0 removed the `readOnly` prop on `<Tldraw />` — enforce read-only in `onMount` via `editor.updateInstanceState({ isReadonly: true })`.
+- `convex/access.ts` centralizes role resolution (`getRole`) and the permission helpers `canEdit` (owner/editor) / `canManage` (owner), plus `requireAccess` / `requireEdit` / `requireOwner` that throw on insufficient access. All Phase 5 gating flows through these.
+- `shareLevel` is **optional** in the schema so pre-existing projects (created before Phase 5) validate; `getRole` treats a missing value as `private`. New projects default to `private` in `projects.create`.
+- `projectMembers` stores only `editor`/`viewer` rows; the owner is implicit via `projects.ownerId` and never stored there. `invite` looks up the user by email (via the `users.email` index) and errors if no account exists yet.
+- `projects.get` and `projects.list` now return the caller's `role` alongside the project. `list` returns owned + member projects (deduped, member rows enriched with role).
+- `projectOps.since` now uses `requireAccess` (throws on no access) so viewers can subscribe and see live changes read-only; `push` uses `requireEdit` so only owner/editor can write.
+- `Canvas` takes a `role` prop: `viewer` renders read-only (via `onMount` → `editor.updateInstanceState({ isReadonly: true })`) with a "Read-only" badge and no share controls. `SharePanel` (in `src/components/SharePanel.tsx`) is rendered from the project page top bar only for owner/editor.
+- The `ProjectMember` type is exported from `convex/projectMembers.ts` for the UI's member list display.
+- **Known limitation:** `invite` requires the invited user to already have an account (email lookup fails otherwise). A future enhancement could store pending invites and grant access on first sign-up.
+
+**Auth gotchas hit while testing Phase 5 (fresh deployment):**
+- A fresh Convex deployment needs the auth signing secret set or sign-in fails. This version of Convex Auth requires `JWT_PRIVATE_KEY` (an RS256 private key) and `CONVEX_SITE_URL` (token issuer) as deployment env vars — see `convex/auth.ts` + `convex/auth.config.ts`. If sign-in throws `Missing environment variable JWT_PRIVATE_KEY`, set both on the deployment.
+- The `Password` provider enforces a **minimum 8-character password** by default (`validateDefaultPasswordRequirements` in `@convex-dev/auth`). Shorter passwords throw `Invalid password`.
+- `Account already exists` on sign-up means the email already has an account — switch the form to **Sign in** mode. That error only comes from the `signUp` flow (`createAccountFromCredentials`); sign-in never calls it. If the toggle seems stuck, hard-refresh (`Cmd+Shift+R`) to clear a stale bundle.
+- If you deleted/recreated the Convex project, the database is empty — you must re-create accounts and rooms.
 
 ---
 
@@ -361,7 +372,7 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 | 1 | Authentication (Convex Auth) | ✅ Done |
 | 2 | Rooms & dashboard | ✅ Done |
 | 3 | Snapshot persistence | ✅ Done |
-| 4 | Realtime collaboration | 🔄 In progress |
-| 5 | Sharing & permissions | ⬜ Not started |
+| 4 | Realtime collaboration | ✅ Done |
+| 5 | Sharing & permissions | ✅ Done |
 
 *Update this table and the phase checkboxes as work completes. Add notes under a phase if you hit something the next agent should know.*
