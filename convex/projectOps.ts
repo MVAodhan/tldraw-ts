@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { requireEdit, requireAccess } from "./access";
 
 /**
  * Realtime collaboration op-log (Phase 4).
@@ -21,21 +21,6 @@ import { getAuthUserId } from "@convex-dev/auth/server";
  */
 
 const MAX_OPS = 200;
-
-async function requireOwner(ctx: MutationCtx, projectId: Id<"projects">) {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) {
-    throw new Error("Not authenticated");
-  }
-  const project = await ctx.db.get(projectId);
-  if (!project) {
-    throw new Error("Project not found");
-  }
-  if (project.ownerId !== userId) {
-    throw new Error("Not authorized");
-  }
-  return { userId, project };
-}
 
 /** Apply a serialized RecordsDiff to a serialized tldraw document snapshot. */
 function applyDiffToSnapshot(
@@ -70,7 +55,7 @@ export const push = mutation({
     clientId: v.string(),
   },
   handler: async (ctx, args) => {
-    const { project } = await requireOwner(ctx, args.projectId);
+    const { project } = await requireEdit(ctx, args.projectId);
 
     // Parse the diff once; if it's malformed, reject rather than corrupt state.
     let diff: {
@@ -139,10 +124,8 @@ export const since = query({
     if (userId === null) {
       return { ops: [], lastSeq: args.cursor };
     }
-    const project = await ctx.db.get(args.projectId);
-    if (!project || project.ownerId !== userId) {
-      return { ops: [], lastSeq: args.cursor };
-    }
+    // Throws if the caller has no access to the project.
+    await requireAccess(ctx, args.projectId);
 
     const ops = await ctx.db
       .query("projectOps")

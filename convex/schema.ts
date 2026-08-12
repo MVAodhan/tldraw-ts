@@ -12,9 +12,27 @@ const schema = defineSchema({
     // The tldraw snapshot (store) serialized as a JSON string.
     snapshot: v.optional(v.string()),
     updatedAt: v.number(),
+    // Phase 5: who can open the room without an explicit membership.
+    // "private" (default) = only owner + invited members; "anyone-with-link"
+    // = anyone with the link can open it as a viewer. Optional so pre-existing
+    // projects (created before Phase 5) validate; missing = "private".
+    shareLevel: v.optional(
+      v.union(v.literal("private"), v.literal("anyone-with-link"))
+    ),
   })
     .index("by_owner", ["ownerId"])
     .index("by_owner_updated", ["ownerId", "updatedAt"]),
+
+  // Phase 5: explicit collaborators on a project, with a role.
+  // The owner is implicit (via `projects.ownerId`) and not stored here.
+  projectMembers: defineTable({
+    projectId: v.id("projects"),
+    userId: v.id("users"),
+    role: v.union(v.literal("editor"), v.literal("viewer")),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_user", ["userId"])
+    .index("by_project_user", ["projectId", "userId"]),
 
   // Maps a tldraw asset id (e.g. "asset:...") to its Convex storage ID so we
   // can delete the underlying file when tldraw removes the asset.

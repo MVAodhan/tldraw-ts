@@ -8,9 +8,11 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
+import type * as projectMembers from "../projectMembers.js";
 import type * as projectOps from "../projectOps.js";
 import type * as projects from "../projects.js";
 
@@ -21,9 +23,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   assets: typeof assets;
   auth: typeof auth;
   http: typeof http;
+  projectMembers: typeof projectMembers;
   projectOps: typeof projectOps;
   projects: typeof projects;
 }>;

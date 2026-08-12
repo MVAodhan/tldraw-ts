@@ -4,6 +4,7 @@ import { api } from 'convex/_generated/api'
 import { useRequireAuth } from '@/lib/use-require-auth'
 import { useConvexTldrawStore } from '@/lib/use-convex-tldraw-store'
 import { Canvas } from '@/components/Canvas'
+import { SharePanel } from '@/components/SharePanel'
 import { Loader2, Sparkles, ArrowLeft, CloudOff } from 'lucide-react'
 
 export const Route = createFileRoute('/project/$id')({
@@ -75,11 +76,14 @@ function ProjectPage() {
           </span>
           {project.name}
         </span>
+        <div className="ml-auto">
+          <SharePanel project={project} />
+        </div>
       </header>
 
       {/* Canvas */}
       <div className="min-h-0 flex-1">
-        <Canvas tldrawStore={tldrawStore} />
+        <Canvas tldrawStore={tldrawStore} role={project.role} />
       </div>
     </div>
   )
