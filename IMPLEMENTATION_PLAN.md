@@ -260,8 +260,8 @@ export default defineSchema({
   - [x] Mutation validates ownership
 - [x] Session persistence: save `session` part of snapshot to `localStorage` keyed by `tldraw:session:<projectId>` so camera/page restore per user (do NOT send to Convex)
 - [x] Save indicator: `useConvexTldrawStore` returns a `saveStatus` (`idle | saving | saved | error`); `Canvas` shows a badge that flips to "Saved" and auto-hides after ~2s, ready for the next edit
-- [ ] Verify: draw something → reload → drawing persists; camera position also restores; two browsers see the same drawing after reload
-- [ ] Commit checkpoint
+- [x] Verify: draw something → reload → drawing persists; camera position also restores; two browsers see the same drawing after reload
+- [x] Commit checkpoint
 
 **Notes for the next agent (assets / Convex storage):**
 - The original plan called for `rustfsAssetStore` (a self-hosted bucket). We deliberately did **not** use it for the MVP and store media in **Convex File Storage** instead, so document snapshots stay small (assets aren't base64 data URLs).
@@ -285,19 +285,26 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 
 > **Implementation note:** We use a `projectOps` table (scoped to our `projects` model) rather than `roomOps`. Same shape: `{ projectId, changes, clientId, createdById, seq }` indexed by `(projectId, seq)`.
 
-- [ ] Add `projectOps` table to schema
-- [ ] `convex/projectOps.ts`:
-  - [ ] `push` mutation: append an op batch `{ changes, clientId, seq }`; validate ownership; rebase the project's stored `snapshot` by applying the changes server-side (so new joiners get current state); prune old ops (keep last 200)
-  - [ ] `since` query: return ops for a project with `seq > cursor` — the reactive subscription
-- [ ] Client sync engine in `src/lib/convex/sync.ts` (`useProjectSync`):
-  - [ ] On local change (`store.listen`): batch diffs, assign a `clientId` (random per tab, persisted in sessionStorage), push via `projectOps.push`
-  - [ ] Subscribe to `projectOps.since` with a local cursor (via `useConvexQuery`)
-  - [ ] Apply remote ops (where `clientId !== mine`) inside `store.mergeRemoteChanges(() => { store.put(added/updated); store.remove(removed) })`
-  - [ ] Advance cursor to `lastSeq`
-- [ ] Integrated `useProjectSync` into `useConvexTldrawStore`; `Canvas` types `_id` as `Id<'projects'>`
-- [ ] Conflict handling: last-write-wins per record is acceptable for v1 (tldraw records are granular — two users moving different shapes never conflict; same shape = last write wins). **Documented in `src/lib/convex/sync.ts`.**
+- [x] Add `projectOps` table to schema
+- [x] `convex/projectOps.ts`:
+  - [x] `push` mutation: append an op batch `{ changes, clientId, seq }`; validate ownership; rebase the project's stored `snapshot` by applying the changes server-side (so new joiners get current state); prune old ops (keep last 200)
+  - [x] `since` query: return ops for a project with `seq > cursor` — the reactive subscription
+- [x] Client sync engine in `src/lib/convex/sync.ts` (`useProjectSync`):
+  - [x] On local change (`store.listen`): batch diffs, assign a `clientId` (random per tab, persisted in sessionStorage), push via `projectOps.push`
+  - [x] Subscribe to `projectOps.since` with a local cursor (via `useConvexQuery`)
+  - [x] Apply remote ops (where `clientId !== mine`) inside `store.mergeRemoteChanges(() => { store.put(added/updated); store.remove(removed) })`
+  - [x] Advance cursor to `lastSeq`
+- [x] Integrated `useProjectSync` into `useConvexTldrawStore`; `Canvas` types `_id` as `Id<'projects'>`
+- [x] Conflict handling: last-write-wins per record is acceptable for v1 (tldraw records are granular — two users moving different shapes never conflict; same shape = last write wins). **Documented in `src/lib/convex/sync.ts`.**
 - [ ] Verify: two browser windows, same room — edits flow both ways within ~1s; reload mid-session stays consistent
 - [ ] Commit checkpoint
+
+**Notes for the next agent:**
+- `projectOps.changes` is stored as a **JSON string** (Convex values have size limits; records are arbitrary JSON). The `push` mutation parses it, applies the diff to the project's stored snapshot server-side (so new joiners get current state), assigns the next `seq`, and prunes to the last 200 ops.
+- The `push` mutation is **owner-gated** (`requireOwner`), and `since` returns empty for non-owners — fine for single-owner Phase 4; Phase 5 will relax this to editors.
+- `useProjectSync` is called from `use-convex-tldraw-store.ts` with the stable `store` + `projectId`. It pushes local `source: 'user', scope: 'document'` edits (debounced 500ms, coalesced via `mergeDiff`) and pulls via `useConvexQuery(api.projectOps.since, { projectId, cursor })`, applying remote ops (excluding `clientId === CLIENT_ID`) inside `store.mergeRemoteChanges`.
+- `CLIENT_ID` is a **module-level constant** (unique per page/tab), NOT sessionStorage — see the debug note below.
+- `convex/_generated/dataModel.d.ts` regenerates the `projectOps` table on the next `convex dev` run.
 
 **Debug note (autosync wasn't working):**
 - tldraw's `RecordsDiff.updated` is `Record<id, [from, to]>` — a **`[from, to]` tuple**, NOT a plain record. We were pushing the whole tuple as the record, corrupting the snapshot. The fix extracts `t[1]` (the `.to` record) when pushing, so both the op log and the rebased snapshot hold plain records.
@@ -353,8 +360,8 @@ This is the heart of the project. Approach: op-log sync over Convex reactive que
 | 0 | Convex project setup | ✅ Done |
 | 1 | Authentication (Convex Auth) | ✅ Done |
 | 2 | Rooms & dashboard | ✅ Done |
-| 3 | Snapshot persistence | 🔄 In progress |
-| 4 | Realtime collaboration | ⬜ Not started |
+| 3 | Snapshot persistence | ✅ Done |
+| 4 | Realtime collaboration | 🔄 In progress |
 | 5 | Sharing & permissions | ⬜ Not started |
 
 *Update this table and the phase checkboxes as work completes. Add notes under a phase if you hit something the next agent should know.*

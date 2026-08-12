@@ -11,6 +11,7 @@
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
+import type * as projectOps from "../projectOps.js";
 import type * as projects from "../projects.js";
 
 import type {
@@ -23,6 +24,7 @@ declare const fullApi: ApiFromModules<{
   assets: typeof assets;
   auth: typeof auth;
   http: typeof http;
+  projectOps: typeof projectOps;
   projects: typeof projects;
 }>;
 

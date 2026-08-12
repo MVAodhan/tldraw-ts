@@ -10,6 +10,7 @@ import { useConvexMutation } from "@convex-dev/react-query";
 import { api } from "convex/_generated/api";
 import type { Doc, Id } from "convex/_generated/dataModel";
 import { createConvexAssetStore } from "./convex-asset-store";
+import { useProjectSync } from "./convex/sync";
 
 /**
  * The store object returned by `useConvexTldrawStore`, compatible with
@@ -76,6 +77,9 @@ export function useConvexTldrawStore(
       assets: createConvexAssetStore(convex, projectId),
     });
   }, [convex, projectId]);
+
+  // Realtime collaboration (Phase 4): push local edits + apply remote ops.
+  useProjectSync({ store, projectId: projectId ?? null });
 
   // Load the persisted snapshot + session into the store exactly once per
   // project, then flip to `ready` so `Canvas` mounts <Tldraw> already loaded

@@ -25,6 +25,20 @@ const schema = defineSchema({
   })
     .index("by_project", ["projectId"])
     .index("by_asset", ["assetId"]),
+
+  // Op-log for realtime collaboration (Phase 4). Each row is a batch of tldraw
+  // record changes pushed by one client, sequenced per project.
+  projectOps: defineTable({
+    projectId: v.id("projects"),
+    // Serialized RecordsDiff: { added, updated, removed } where `updated` holds
+    // [from, to] tuples and `removed` holds the removed records.
+    changes: v.string(),
+    clientId: v.string(),
+    createdById: v.id("users"),
+    seq: v.number(),
+  })
+    .index("by_project_seq", ["projectId", "seq"])
+    .index("by_project", ["projectId"]),
 });
 
 export default schema;
