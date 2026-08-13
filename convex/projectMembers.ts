@@ -11,6 +11,12 @@ import { getClerkUserId, ensureUser } from "./auth";
  *
  * With Clerk, user IDs are Clerk user IDs (strings like `user_xxx`).
  * We store them in `projectMembers.userId` as strings.
+ *
+ * Invites are recorded by email. If the invited user already has a `users`
+ * row (they've signed in and triggered an authenticated action), we store
+ * their Clerk ID. If not, we store the email as a placeholder `userId`; when
+ * that user later signs in, `ensureUser` claims the invite and rewrites the
+ * placeholder to their real Clerk ID.
  */
 
 /** Find a user by their (verified) email address from Clerk's user data. */
@@ -27,8 +33,8 @@ async function findUserByEmail(ctx: any, email: string) {
 
 /**
  * Invite a user by email as an editor or viewer. Owner only.
- * If the user doesn't exist yet, we still record the invite so it takes effect
- * once they sign up (they'll be matched by email on first access).
+ * If the user doesn't have an account yet, we still record the invite (keyed
+ * by email) so it takes effect once they sign up — `ensureUser` claims it.
  */
 export const invite = mutation({
   args: {
@@ -45,15 +51,15 @@ export const invite = mutation({
       throw new Error("Email is required");
     }
 
+    // Resolve the invitee's Clerk ID if they already have an account row;
+    // otherwise fall back to the email as a placeholder (claimed on sign-in).
     const user = await findUserByEmail(ctx, email);
-    if (!user) {
-      throw new Error("No account found for that email");
-    }
+    const userId = user?.clerkId ?? email;
 
     const existing = await ctx.db
       .query("projectMembers")
       .withIndex("by_project_user", (q) =>
-        q.eq("projectId", args.projectId).eq("userId", user.clerkId)
+        q.eq("projectId", args.projectId).eq("userId", userId)
       )
       .unique();
     if (existing) {
@@ -62,7 +68,7 @@ export const invite = mutation({
 
     await ctx.db.insert("projectMembers", {
       projectId: args.projectId,
-      userId: user.clerkId,
+      userId,
       role: args.role,
     });
   },
@@ -139,15 +145,20 @@ export const list = query({
 
     const enriched = await Promise.all(
       members.map(async (member) => {
-        const user = await ctx.db
-          .query("users")
-          .withIndex("by_clerkId", (q) => q.eq("clerkId", member.userId))
-          .first();
+        // A pending invite stores the email as `userId` until the invitee signs
+        // in (then `ensureUser` rewrites it to their Clerk ID).
+        const isPending = member.userId.includes("@");
+        const user = isPending
+          ? null
+          : await ctx.db
+              .query("users")
+              .withIndex("by_clerkId", (q) => q.eq("clerkId", member.userId))
+              .first();
         return {
           userId: member.userId,
           role: member.role,
-          name: user?.name ?? "Unknown",
-          email: user?.email ?? "",
+          name: user?.name ?? (isPending ? member.userId : "Unknown"),
+          email: user?.email ?? (isPending ? member.userId : ""),
         };
       })
     );

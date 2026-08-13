@@ -38,6 +38,7 @@ export function Canvas({
     <div className="relative h-full w-full">
       <Tldraw
         store={store}
+        licenseKey={import.meta.env.VITE_TLDRAW_LICENSE_KEY}
         onMount={(editor) => {
           if (isReadonly) {
             editor.updateInstanceState({ isReadonly: true });
