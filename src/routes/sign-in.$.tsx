@@ -1,9 +1,7 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { SignIn, SignUp } from '@clerk/tanstack-react-start'
 import { useState } from 'react'
-import { useAuthActions } from '@convex-dev/auth/react'
-import { Sparkles, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Sparkles } from 'lucide-react'
 import { Separator } from '@/components/ui/separator'
 
 export const Route = createFileRoute('/sign-in/$')({
@@ -11,28 +9,7 @@ export const Route = createFileRoute('/sign-in/$')({
 })
 
 function SignInPage() {
-  const { signIn } = useAuthActions()
-  const navigate = useNavigate()
-
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setSubmitting(true)
-    try {
-      await signIn('password', { email, password, flow: mode })
-      navigate({ to: '/dashboard' })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-16 text-foreground">
@@ -51,64 +28,9 @@ function SignInPage() {
           </p>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-border bg-card p-6"
-        >
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="email"
-                className="text-sm font-medium text-foreground"
-              >
-                Email
-              </label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="password"
-                className="text-sm font-medium text-foreground"
-              >
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete={
-                  mode === 'signIn' ? 'current-password' : 'new-password'
-                }
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-
-            {error && (
-              <p className="text-sm font-medium text-destructive">{error}</p>
-            )}
-
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={submitting}
-              size="lg"
-            >
-              {submitting && <Loader2 className="size-4 animate-spin" />}
-              {mode === 'signIn' ? 'Sign in' : 'Create account'}
-            </Button>
-          </div>
-        </form>
+        <div className="rounded-2xl border border-border bg-card p-6">
+          {mode === 'signIn' ? <SignIn /> : <SignUp />}
+        </div>
 
         <Separator className="my-6" />
 
@@ -118,10 +40,7 @@ function SignInPage() {
               Don&apos;t have an account?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setMode('signUp')
-                  setError(null)
-                }}
+                onClick={() => setMode('signUp')}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
                 Sign up
@@ -132,10 +51,7 @@ function SignInPage() {
               Already have an account?{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setMode('signIn')
-                  setError(null)
-                }}
+                onClick={() => setMode('signIn')}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
                 Sign in

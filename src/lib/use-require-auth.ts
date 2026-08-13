@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useConvexAuth } from "@convex-dev/auth/react";
+import { useAuth } from "@clerk/tanstack-react-start";
 import { useEffect } from "react";
 
 /**
@@ -9,14 +9,14 @@ import { useEffect } from "react";
  * a loading state instead of flashing protected content).
  */
 export function useRequireAuth(): boolean {
-  const { isLoading, isAuthenticated } = useConvexAuth();
+  const { isLoaded, isSignedIn } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (isLoaded && !isSignedIn) {
       navigate({ to: "/sign-in/$" });
     }
-  }, [isLoading, isAuthenticated, navigate]);
+  }, [isLoaded, isSignedIn, navigate]);
 
-  return isLoading || isAuthenticated;
+  return !isLoaded || isSignedIn;
 }

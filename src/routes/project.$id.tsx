@@ -14,7 +14,10 @@ export const Route = createFileRoute('/project/$id')({
 function ProjectPage() {
   const { id } = Route.useParams()
   const authed = useRequireAuth()
-  const project = useConvexQuery(api.projects.get, { id: id as any })
+  const project = useConvexQuery(
+    api.projects.get,
+    typeof document !== 'undefined' ? { id: id as any } : 'skip'
+  )
 
   // The hook borrows a Convex store; it manages the store lifecycle and
   // persistence. The hook handles a still-loading project.

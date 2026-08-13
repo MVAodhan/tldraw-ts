@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { requireEdit, requireAccess } from "./access";
+import { getClerkUserId, ensureUser } from "./auth";
 
 /**
  * Realtime collaboration op-log (Phase 4).
@@ -55,6 +55,7 @@ export const push = mutation({
     clientId: v.string(),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     const { project } = await requireEdit(ctx, args.projectId);
 
     // Parse the diff once; if it's malformed, reject rather than corrupt state.
@@ -120,7 +121,7 @@ export const since = query({
     cursor: v.number(),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getClerkUserId(ctx);
     if (userId === null) {
       return { ops: [], lastSeq: args.cursor };
     }

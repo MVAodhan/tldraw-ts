@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
+import { getClerkUserId, ensureUser } from "./auth";
 
 /**
  * File-storage + asset-metadata helpers that back the tldraw asset store.
@@ -22,8 +22,12 @@ import { getAuthUserId } from "@convex-dev/auth/server";
  * sharing lands.
  */
 
-async function requireUser(ctx: MutationCtx | QueryCtx) {
-  const userId = await getAuthUserId(ctx);
+async function requireUserForMutation(ctx: MutationCtx) {
+  return await ensureUser(ctx);
+}
+
+async function requireUserForQuery(ctx: QueryCtx) {
+  const userId = await getClerkUserId(ctx);
   if (userId === null) {
     throw new Error("Not authenticated");
   }
@@ -34,7 +38,7 @@ async function requireUser(ctx: MutationCtx | QueryCtx) {
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireUser(ctx);
+    await requireUserForMutation(ctx);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -51,7 +55,7 @@ export const recordAsset = mutation({
     storageId: v.id("_storage"),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    await requireUserForMutation(ctx);
 
     const existing = await ctx.db
       .query("assetMetadata")
@@ -75,7 +79,7 @@ export const recordAsset = mutation({
 export const removeAssetByIds = mutation({
   args: { assetIds: v.array(v.string()) },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    await requireUserForMutation(ctx);
     for (const assetId of args.assetIds) {
       const row = await ctx.db
         .query("assetMetadata")
@@ -93,7 +97,7 @@ export const removeAssetByIds = mutation({
 export const getAssetUrl = query({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, args) => {
-    await requireUser(ctx);
+    await requireUserForQuery(ctx);
     return await ctx.storage.getUrl(args.storageId);
   },
 });

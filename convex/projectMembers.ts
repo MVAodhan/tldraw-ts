@@ -1,18 +1,23 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { requireOwner, requireAccess } from "./access";
+import { getClerkUserId, ensureUser } from "./auth";
 
 /**
  * Phase 5 — project membership (invite by email, role management).
  *
  * The owner is implicit via `projects.ownerId` and is never stored in
  * `projectMembers`. Members here are `editor` or `viewer`.
+ *
+ * With Clerk, user IDs are Clerk user IDs (strings like `user_xxx`).
+ * We store them in `projectMembers.userId` as strings.
  */
 
-/** Find a user by their (verified) email address. */
+/** Find a user by their (verified) email address from Clerk's user data. */
 async function findUserByEmail(ctx: any, email: string) {
   const normalized = email.trim().toLowerCase();
+  // With Clerk, we query our users table which stores Clerk user IDs
+  // and their primary email. The users table is populated on first sign-in.
   const user = await ctx.db
     .query("users")
     .withIndex("email", (q: any) => q.eq("email", normalized))
@@ -32,6 +37,7 @@ export const invite = mutation({
     role: v.union(v.literal("editor"), v.literal("viewer")),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     await requireOwner(ctx, args.projectId);
 
     const email = args.email.trim().toLowerCase();
@@ -47,7 +53,7 @@ export const invite = mutation({
     const existing = await ctx.db
       .query("projectMembers")
       .withIndex("by_project_user", (q) =>
-        q.eq("projectId", args.projectId).eq("userId", user._id)
+        q.eq("projectId", args.projectId).eq("userId", user.clerkId)
       )
       .unique();
     if (existing) {
@@ -56,7 +62,7 @@ export const invite = mutation({
 
     await ctx.db.insert("projectMembers", {
       projectId: args.projectId,
-      userId: user._id,
+      userId: user.clerkId,
       role: args.role,
     });
   },
@@ -66,10 +72,11 @@ export const invite = mutation({
 export const updateRole = mutation({
   args: {
     projectId: v.id("projects"),
-    userId: v.id("users"),
+    userId: v.string(),
     role: v.union(v.literal("editor"), v.literal("viewer")),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     const { project } = await requireOwner(ctx, args.projectId);
     if (args.userId === project.ownerId) {
       throw new Error("Cannot change the owner's role");
@@ -91,9 +98,10 @@ export const updateRole = mutation({
 export const removeMember = mutation({
   args: {
     projectId: v.id("projects"),
-    userId: v.id("users"),
+    userId: v.string(),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     const { project } = await requireOwner(ctx, args.projectId);
     if (args.userId === project.ownerId) {
       throw new Error("Cannot remove the owner");
@@ -118,7 +126,7 @@ export const removeMember = mutation({
 export const list = query({
   args: { projectId: v.id("projects") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getClerkUserId(ctx);
     if (userId === null) {
       return [];
     }
@@ -131,7 +139,10 @@ export const list = query({
 
     const enriched = await Promise.all(
       members.map(async (member) => {
-        const user = await ctx.db.get(member.userId);
+        const user = await ctx.db
+          .query("users")
+          .withIndex("by_clerkId", (q) => q.eq("clerkId", member.userId))
+          .first();
         return {
           userId: member.userId,
           role: member.role,

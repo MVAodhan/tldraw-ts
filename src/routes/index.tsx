@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useConvexAuth, useAuthActions } from '@convex-dev/auth/react'
+import { UserButton, Show, SignInButton } from '@clerk/tanstack-react-start'
 import {
   ArrowRight,
   PenLine,
@@ -8,7 +8,6 @@ import {
   Sparkles,
   Layers,
   Share2,
-  LogOut,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -64,9 +63,6 @@ const steps = [
 ]
 
 function App() {
-  const { isAuthenticated } = useConvexAuth()
-  const { signOut } = useAuthActions()
-
   return (
     <main className="min-h-screen bg-background text-foreground">
       {/* Sticky nav */}
@@ -105,33 +101,23 @@ function App() {
           </div>
 
           <div className="ml-auto hidden items-center gap-2 sm:flex">
-            {isAuthenticated ? (
-              <>
-                <Button
-                  render={<Link to="/dashboard" />}
-                  variant="default"
-                  size="sm"
-                >
-                  Open dashboard
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => signOut()}
-                >
-                  <LogOut className="size-4" />
-                  Sign out
-                </Button>
-              </>
-            ) : (
+            <Show when="signed-in">
               <Button
-                render={<a href="/sign-in" />}
+                render={<Link to="/dashboard" />}
                 variant="default"
                 size="sm"
               >
-                Sign in
+                Open dashboard
               </Button>
-            )}
+              <UserButton />
+            </Show>
+            <Show when="signed-out">
+              <SignInButton>
+                <Button variant="default" size="sm">
+                  Sign in
+                </Button>
+              </SignInButton>
+            </Show>
           </div>
         </nav>
       </header>

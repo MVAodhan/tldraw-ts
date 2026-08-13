@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useConvexQuery, useConvexMutation } from "@convex-dev/react-query";
-import { useConvexAuth } from "@convex-dev/auth/react";
+import { useAuth } from "@clerk/tanstack-react-start";
 import { api } from "convex/_generated/api";
 import type { Doc } from "convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
@@ -44,13 +44,13 @@ export function SharePanel({
 }: {
   project: Doc<"projects"> & { role: string };
 }) {
-  const { isAuthenticated } = useConvexAuth();
+  const { isSignedIn } = useAuth();
   const [open, setOpen] = useState(false);
 
   const isOwner = project.role === "owner";
   const isEditor = project.role === "editor";
 
-  if (!isAuthenticated) return null;
+  if (!isSignedIn) return null;
   // Only owner/editor get the share button.
   if (!isOwner && !isEditor) return null;
 

@@ -1,12 +1,19 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { authTables } from "@convex-dev/auth/server";
 
 const schema = defineSchema({
-  ...authTables,
+  // Users table — stores Clerk user IDs and their profile data.
+  // Populated on first access via `getClerkUserId()` in `convex/auth.ts`.
+  users: defineTable({
+    clerkId: v.string(),
+    email: v.string(),
+    name: v.string(),
+  })
+    .index("by_clerkId", ["clerkId"])
+    .index("email", ["email"]),
 
   projects: defineTable({
-    ownerId: v.id("users"),
+    ownerId: v.string(),
     name: v.string(),
     description: v.optional(v.string()),
     // The tldraw snapshot (store) serialized as a JSON string.
@@ -27,7 +34,7 @@ const schema = defineSchema({
   // The owner is implicit (via `projects.ownerId`) and not stored here.
   projectMembers: defineTable({
     projectId: v.id("projects"),
-    userId: v.id("users"),
+    userId: v.string(),
     role: v.union(v.literal("editor"), v.literal("viewer")),
   })
     .index("by_project", ["projectId"])
@@ -52,7 +59,7 @@ const schema = defineSchema({
     // [from, to] tuples and `removed` holds the removed records.
     changes: v.string(),
     clientId: v.string(),
-    createdById: v.id("users"),
+    createdById: v.string(),
     seq: v.number(),
   })
     .index("by_project_seq", ["projectId", "seq"])

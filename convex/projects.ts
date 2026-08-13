@@ -1,13 +1,13 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import {
   getRole,
   requireEdit,
   requireOwner,
   type Role,
 } from "./access";
+import { getClerkUserId, ensureUser } from "./auth";
 
 export const create = mutation({
   args: {
@@ -15,10 +15,7 @@ export const create = mutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) {
-      throw new Error("Not authenticated");
-    }
+    const userId = await ensureUser(ctx);
     const name = args.name.trim();
     if (!name) {
       throw new Error("Name is required");
@@ -42,7 +39,7 @@ export const create = mutation({
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getClerkUserId(ctx);
     if (userId === null) {
       return [];
     }
@@ -85,7 +82,7 @@ export const list = query({
 export const get = query({
   args: { id: v.id("projects") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getClerkUserId(ctx);
     if (userId === null) {
       return null;
     }
@@ -108,6 +105,7 @@ export const update = mutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     await requireOwner(ctx, args.id);
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
     if (args.name !== undefined) {
@@ -131,6 +129,7 @@ export const saveSnapshot = mutation({
     snapshot: v.string(),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     await requireEdit(ctx, args.id);
     await ctx.db.patch(args.id, {
       snapshot: args.snapshot,
@@ -142,6 +141,7 @@ export const saveSnapshot = mutation({
 export const remove = mutation({
   args: { id: v.id("projects") },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     await requireOwner(ctx, args.id);
     await ctx.db.delete(args.id);
   },
@@ -154,6 +154,7 @@ export const setShareLevel = mutation({
     shareLevel: v.union(v.literal("private"), v.literal("anyone-with-link")),
   },
   handler: async (ctx, args) => {
+    await ensureUser(ctx);
     await requireOwner(ctx, args.id);
     await ctx.db.patch(args.id, { shareLevel: args.shareLevel });
   },

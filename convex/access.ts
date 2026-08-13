@@ -1,6 +1,6 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
+import { getClerkUserId } from "./auth";
 
 /**
  * Phase 5 — role resolution and permission helpers.
@@ -15,6 +15,8 @@ import type { Doc, Id } from "./_generated/dataModel";
  *
  * `canEdit` is true for `owner` and `editor`; `canManage` is true only for
  * `owner` (rename/delete/share/member management).
+ *
+ * With Clerk, user IDs are Clerk user ID strings (e.g. `user_xxx`).
  */
 
 export type Role = "owner" | "editor" | "viewer";
@@ -24,7 +26,7 @@ export async function getRole(
   ctx: QueryCtx | MutationCtx,
   project: Doc<"projects">
 ): Promise<Role | null> {
-  const userId = await getAuthUserId(ctx);
+  const userId = await getClerkUserId(ctx);
   if (userId === null) {
     return null;
   }

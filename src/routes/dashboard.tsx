@@ -31,7 +31,10 @@ function DashboardPage() {
 }
 
 function Dashboard() {
-  const projects = useConvexQuery(api.projects.list, {})
+  const projects = useConvexQuery(
+    api.projects.list,
+    typeof document !== 'undefined' ? {} : 'skip'
+  )
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
