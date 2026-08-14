@@ -7,7 +7,7 @@ import {
   requireOwner,
   type Role,
 } from "./access";
-import { getClerkUserId, ensureUser } from "./auth";
+import { getClerkIdentity, ensureUser } from "./auth";
 
 export const create = mutation({
   args: {
@@ -34,27 +34,40 @@ export const create = mutation({
 
 /**
  * List the projects the caller owns or is a member of, enriched with the
- * caller's role for that project.
+ * caller's role for that project. Memberships are matched by Clerk ID and by
+ * email (so pending invites show up before the invitee has signed in).
  */
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getClerkUserId(ctx);
-    if (userId === null) {
+    const identity = await getClerkIdentity(ctx);
+    if (!identity) {
       return [];
     }
+    const { clerkId, email } = identity;
+
     const owned = await ctx.db
       .query("projects")
-      .withIndex("by_owner_updated", (q) => q.eq("ownerId", userId))
+      .withIndex("by_owner_updated", (q) => q.eq("ownerId", clerkId))
       .order("desc")
       .collect();
 
-    const memberRows = await ctx.db
-      .query("projectMembers")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .collect();
+    // Memberships keyed by Clerk ID and by email (pending invites).
+    const memberRows = await Promise.all([
+      ctx.db
+        .query("projectMembers")
+        .withIndex("by_user", (q) => q.eq("userId", clerkId))
+        .collect(),
+      email
+        ? ctx.db
+            .query("projectMembers")
+            .withIndex("by_user", (q) => q.eq("userId", email))
+            .collect()
+        : Promise.resolve([]),
+    ]);
+    const allMemberRows = [...memberRows[0], ...memberRows[1]];
     const memberProjects = await Promise.all(
-      memberRows.map((row) => ctx.db.get(row.projectId))
+      allMemberRows.map((row) => ctx.db.get(row.projectId))
     );
 
     // Dedupe: a project the user owns shouldn't also appear as a member row.
@@ -64,11 +77,11 @@ export const list = query({
       seen.add(p._id);
       projects.push({ ...p, role: "owner" as Role });
     }
-    for (const p of memberProjects) {
+    for (let i = 0; i < allMemberRows.length; i++) {
+      const p = memberProjects[i];
       if (p && !seen.has(p._id)) {
         seen.add(p._id);
-        const row = memberRows.find((r) => r.projectId === p._id);
-        projects.push({ ...p, role: (row?.role ?? "viewer") as Role });
+        projects.push({ ...p, role: (allMemberRows[i].role ?? "viewer") as Role });
       }
     }
     return projects;
@@ -82,8 +95,8 @@ export const list = query({
 export const get = query({
   args: { id: v.id("projects") },
   handler: async (ctx, args) => {
-    const userId = await getClerkUserId(ctx);
-    if (userId === null) {
+    const identity = await getClerkIdentity(ctx);
+    if (!identity) {
       return null;
     }
     const project = await ctx.db.get(args.id);

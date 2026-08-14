@@ -1,6 +1,6 @@
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { getClerkUserId } from "./auth";
+import { getClerkIdentity } from "./auth";
 
 /**
  * Phase 5 — role resolution and permission helpers.
@@ -16,7 +16,9 @@ import { getClerkUserId } from "./auth";
  * `canEdit` is true for `owner` and `editor`; `canManage` is true only for
  * `owner` (rename/delete/share/member management).
  *
- * With Clerk, user IDs are Clerk user ID strings (e.g. `user_xxx`).
+ * With Clerk, user IDs are Clerk user ID strings (e.g. `user_xxx`). A pending
+ * invite stores the invitee's email as a placeholder `userId` until they sign
+ * in, so role resolution also matches memberships by the caller's email.
  */
 
 export type Role = "owner" | "editor" | "viewer";
@@ -26,22 +28,36 @@ export async function getRole(
   ctx: QueryCtx | MutationCtx,
   project: Doc<"projects">
 ): Promise<Role | null> {
-  const userId = await getClerkUserId(ctx);
-  if (userId === null) {
+  const identity = await getClerkIdentity(ctx);
+  if (!identity) {
     return null;
   }
-  if (project.ownerId === userId) {
+  if (project.ownerId === identity.clerkId) {
     return "owner";
   }
+
+  // Match an explicit membership by Clerk ID, or by email (pending invite).
   const member = await ctx.db
     .query("projectMembers")
     .withIndex("by_project_user", (q) =>
-      q.eq("projectId", project._id).eq("userId", userId)
+      q.eq("projectId", project._id).eq("userId", identity.clerkId)
     )
     .unique();
   if (member) {
     return member.role;
   }
+  if (identity.email) {
+    const memberByEmail = await ctx.db
+      .query("projectMembers")
+      .withIndex("by_project_user", (q) =>
+        q.eq("projectId", project._id).eq("userId", identity.email)
+      )
+      .unique();
+    if (memberByEmail) {
+      return memberByEmail.role;
+    }
+  }
+
   if (project.shareLevel === "anyone-with-link") {
     return "viewer";
   }

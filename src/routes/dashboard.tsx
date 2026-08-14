@@ -42,6 +42,9 @@ function Dashboard() {
 
   const createProject = useConvexMutation(api.projects.create)
 
+  const owned = (projects ?? []).filter((p) => p.role === 'owner')
+  const shared = (projects ?? []).filter((p) => p.role !== 'owner')
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -152,7 +155,7 @@ function Dashboard() {
                 <Loader2 className="size-4 animate-spin" />
                 Loading rooms…
               </div>
-            ) : projects.length === 0 ? (
+            ) : owned.length === 0 && shared.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
                 <FolderKanban className="mb-4 size-10 text-muted-foreground" />
                 <h3 className="mb-1 text-base font-semibold">No rooms yet</h3>
@@ -161,11 +164,33 @@ function Dashboard() {
                 </p>
               </div>
             ) : (
-              <ul className="space-y-3">
-                {projects.map((project) => (
-                  <ProjectCard key={project._id} project={project} />
-                ))}
-              </ul>
+              <div className="flex flex-col gap-8">
+                {owned.length > 0 && (
+                  <section>
+                    <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                      Your rooms
+                    </h2>
+                    <ul className="space-y-3">
+                      {owned.map((project) => (
+                        <ProjectCard key={project._id} project={project} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {shared.length > 0 && (
+                  <section>
+                    <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-muted-foreground">
+                      Shared with me
+                    </h2>
+                    <ul className="space-y-3">
+                      {shared.map((project) => (
+                        <ProjectCard key={project._id} project={project} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -174,9 +199,10 @@ function Dashboard() {
   )
 }
 
-function ProjectCard({ project }: { project: Doc<'projects'> }) {
+function ProjectCard({ project }: { project: Doc<'projects'> & { role: string } }) {
   const removeProject = useConvexMutation(api.projects.remove)
   const [removing, setRemoving] = useState(false)
+  const canDelete = project.role === 'owner'
 
   const handleRemove = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -211,24 +237,27 @@ function ProjectCard({ project }: { project: Doc<'projects'> }) {
             <p className="m-0 text-sm text-muted-foreground/60">No description</p>
           )}
           <p className="mt-3 text-xs text-muted-foreground">
-            Updated {new Date(project.updatedAt).toLocaleString()}
+            {project.role === 'owner' ? 'Owner' : 'Shared'} · Updated{' '}
+            {new Date(project.updatedAt).toLocaleString()}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Delete ${project.name}`}
-            disabled={removing}
-            onClick={handleRemove}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            {removing ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Trash2 className="size-4" />
-            )}
-          </Button>
+          {canDelete && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete ${project.name}`}
+              disabled={removing}
+              onClick={handleRemove}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              {removing ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Trash2 className="size-4" />
+              )}
+            </Button>
+          )}
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </div>
       </Link>
