@@ -7,7 +7,18 @@ import {
   requireOwner,
   type Role,
 } from "./access";
-import { getClerkIdentity, ensureUser } from "./auth";
+import { getClerkIdentity, ensureUser, isApprovedUser } from "./auth";
+
+/**
+ * Whether the current user is approved to use the app.
+ * Used by the frontend to gate protected routes.
+ */
+export const isApproved = query({
+  args: {},
+  handler: async (ctx) => {
+    return await isApprovedUser(ctx);
+  },
+});
 
 export const create = mutation({
   args: {
@@ -16,6 +27,10 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await ensureUser(ctx);
+    // Only approved users can create rooms.
+    if (!(await isApprovedUser(ctx))) {
+      throw new Error("You're not approved to create rooms yet");
+    }
     const name = args.name.trim();
     if (!name) {
       throw new Error("Name is required");

@@ -1,4 +1,5 @@
 import type { QueryCtx, MutationCtx } from "./_generated/server";
+import { isEmailApproved, isAdmin } from "./accessConfig";
 
 /**
  * Clerk auth helper — replaces the Convex Auth `getAuthUserId(ctx)`.
@@ -89,4 +90,23 @@ export async function ensureUser(ctx: MutationCtx): Promise<string> {
   }
 
   return clerkId;
+}
+
+/**
+ * Read-only: whether the authenticated user is approved to use the app.
+ * Admins are always approved. Returns `false` when unauthenticated or not
+ * approved.
+ */
+export async function isApprovedUser(
+  ctx: QueryCtx | MutationCtx
+): Promise<boolean> {
+  const identity = await getClerkIdentity(ctx);
+  if (!identity) {
+    return false;
+  }
+  // Admins are always approved (can create rooms by default).
+  if (await isAdmin(ctx)) {
+    return true;
+  }
+  return await isEmailApproved(ctx, identity.email);
 }

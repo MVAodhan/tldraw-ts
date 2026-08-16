@@ -4,6 +4,8 @@ import { useConvexQuery, useConvexMutation } from '@convex-dev/react-query'
 import { api } from 'convex/_generated/api'
 import type { Doc } from 'convex/_generated/dataModel'
 import { useRequireAuth } from '@/lib/use-require-auth'
+import { useIsApproved } from '@/lib/use-is-approved'
+import { useIsAdmin } from '@/lib/use-is-admin'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -35,6 +37,8 @@ function Dashboard() {
     api.projects.list,
     typeof document !== 'undefined' ? {} : 'skip'
   )
+  const approved = useIsApproved()
+  const isAdmin = useIsAdmin()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
@@ -73,7 +77,15 @@ function Dashboard() {
             </span>
             Talk Planner
           </Link>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Admin
+              </Link>
+            )}
             <Link
               to="/"
               className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -98,55 +110,69 @@ function Dashboard() {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-          {/* New project form */}
-          <form
-            onSubmit={handleCreate}
-            className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1"
-          >
-            <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
-              <Plus className="size-4 text-primary" />
-              New room
-            </h2>
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="name"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Name
-                </label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Q3 All-hands kickoff"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="description"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Description <span className="text-muted-foreground">(optional)</span>
-                </label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What's this talk about?"
-                  rows={3}
-                />
-              </div>
-              {error && (
-                <p className="text-sm font-medium text-destructive">{error}</p>
-              )}
-              <Button type="submit" disabled={creating} className="w-full">
-                {creating && <Loader2 className="size-4 animate-spin" />}
-                Create room
-              </Button>
+          {/* New project form — only approved users can create rooms */}
+          {approved === false ? (
+            <div className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1">
+              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+                <Plus className="size-4 text-primary" />
+                New room
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                You can view rooms you&apos;re invited to, but you need to be
+                approved before you can create your own. Ask an admin to add
+                your email.
+              </p>
             </div>
-          </form>
+          ) : (
+            <form
+              onSubmit={handleCreate}
+              className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1"
+            >
+              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+                <Plus className="size-4 text-primary" />
+                New room
+              </h2>
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="name"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Name
+                  </label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Q3 All-hands kickoff"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="description"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Description <span className="text-muted-foreground">(optional)</span>
+                  </label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="What's this talk about?"
+                    rows={3}
+                  />
+                </div>
+                {error && (
+                  <p className="text-sm font-medium text-destructive">{error}</p>
+                )}
+                <Button type="submit" disabled={creating} className="w-full">
+                  {creating && <Loader2 className="size-4 animate-spin" />}
+                  Create room
+                </Button>
+              </div>
+            </form>
+          )}
 
           {/* Project list */}
           <div className="order-1 lg:order-2">

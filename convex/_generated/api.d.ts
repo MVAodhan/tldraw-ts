@@ -9,6 +9,8 @@
  */
 
 import type * as access from "../access.js";
+import type * as accessConfig from "../accessConfig.js";
+import type * as admin from "../admin.js";
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
@@ -24,6 +26,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  accessConfig: typeof accessConfig;
+  admin: typeof admin;
   assets: typeof assets;
   auth: typeof auth;
   http: typeof http;
