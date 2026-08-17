@@ -5,7 +5,7 @@ import { api } from 'convex/_generated/api'
 import type { Doc } from 'convex/_generated/dataModel'
 import { useRequireAuth } from '@/lib/use-require-auth'
 import { useIsApproved } from '@/lib/use-is-approved'
-import { useIsAdmin } from '@/lib/use-is-admin'
+import { AppHeader } from '@/components/AppHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -14,7 +14,6 @@ import {
   Loader2,
   Trash2,
   FolderKanban,
-  Sparkles,
   ArrowRight,
 } from 'lucide-react'
 
@@ -38,7 +37,13 @@ function Dashboard() {
     typeof document !== 'undefined' ? {} : 'skip'
   )
   const approved = useIsApproved()
-  const isAdmin = useIsAdmin()
+  const hasPending = useConvexQuery(
+    api.admin.hasPendingApproval,
+    typeof document !== 'undefined' ? {} : 'skip'
+  )
+  const requestApproval = useConvexMutation(api.admin.requestApproval)
+  const [requesting, setRequesting] = useState(false)
+  const [requestMsg, setRequestMsg] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [creating, setCreating] = useState(false)
@@ -66,35 +71,7 @@ function Dashboard() {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-lg">
-        <nav className="mx-auto flex w-full max-w-6xl items-center gap-4 px-4 py-3 sm:py-4">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-foreground no-underline"
-          >
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="size-4" />
-            </span>
-            Talk Planner
-          </Link>
-          <div className="ml-auto flex items-center gap-3">
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Admin
-              </Link>
-            )}
-            <Link
-              to="/"
-              className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              ← Back to home
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <AppHeader />
 
       <div className="mx-auto w-full max-w-6xl px-4 py-10">
         <div className="mb-8">
@@ -119,9 +96,43 @@ function Dashboard() {
               </h2>
               <p className="text-sm text-muted-foreground">
                 You can view rooms you&apos;re invited to, but you need to be
-                approved before you can create your own. Ask an admin to add
-                your email.
+                approved before you can create your own.
               </p>
+              <div className="mt-4">
+                {hasPending ? (
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Your request is pending approval.
+                  </p>
+                ) : (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={requesting}
+                    onClick={async () => {
+                      setRequestMsg(null)
+                      setRequesting(true)
+                      try {
+                        await requestApproval({})
+                        setRequestMsg('Request sent!')
+                      } catch (err) {
+                        setRequestMsg(
+                          err instanceof Error ? err.message : 'Something went wrong'
+                        )
+                      } finally {
+                        setRequesting(false)
+                      }
+                    }}
+                  >
+                    {requesting && <Loader2 className="size-4 animate-spin" />}
+                    Request access
+                  </Button>
+                )}
+                {requestMsg && (
+                  <p className="mt-2 text-sm font-medium text-muted-foreground">
+                    {requestMsg}
+                  </p>
+                )}
+              </div>
             </div>
           ) : (
             <form

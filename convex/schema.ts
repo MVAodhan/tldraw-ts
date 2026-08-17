@@ -12,10 +12,18 @@ const schema = defineSchema({
     .index("by_clerkId", ["clerkId"])
     .index("email", ["email"]),
 
-  // Access control: the allowlist of emails allowed to use the app.
+  // Access control: the allowlist of emails allowed to create rooms.
   // Managed by admins via the /admin page. Keeps usage within the free tier.
   approvedEmails: defineTable({
     email: v.string(),
+  }).index("by_email", ["email"]),
+
+  // Access control: users who have requested approval to create rooms.
+  // Admins approve/deny these via the /admin page.
+  pendingApprovals: defineTable({
+    email: v.string(),
+    name: v.string(),
+    requestedAt: v.number(),
   }).index("by_email", ["email"]),
 
   projects: defineTable({

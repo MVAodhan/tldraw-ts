@@ -1,5 +1,4 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { UserButton, Show, SignInButton } from '@clerk/tanstack-react-start'
 import {
   ArrowRight,
   PenLine,
@@ -9,19 +8,11 @@ import {
   Layers,
   Share2,
 } from 'lucide-react'
+import { AppHeader } from '@/components/AppHeader'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 
 export const Route = createFileRoute('/')({ component: App })
-
-const navLinks: (
-  | { label: string; href: string }
-  | { label: string; to: '/about' }
-)[] = [
-  { label: 'Features', href: '#features' },
-  { label: 'How it works', href: '#how-it-works' },
-  { label: 'About', to: '/about' },
-]
 
 const features = [
   {
@@ -65,62 +56,7 @@ const steps = [
 function App() {
   return (
     <main className="min-h-screen bg-background text-foreground">
-      {/* Sticky nav */}
-      <header className="sticky top-0 z-20 border-b border-border bg-background/80 backdrop-blur-lg">
-        <nav className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:py-4">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-foreground no-underline"
-          >
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="size-4" />
-            </span>
-            Talk Planner
-          </Link>
-
-          <div className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 pb-1 text-sm font-medium text-muted-foreground sm:order-none sm:w-auto sm:flex-nowrap sm:pb-0">
-            {navLinks.map((link) =>
-              'to' in link ? (
-                <Link
-                  to={link.to}
-                  key={link.label}
-                  className="transition-colors hover:text-foreground"
-                >
-                  {link.label}
-                </Link>
-              ) : (
-                <a
-                  key={link.label}
-                  href={link.href}
-                  className="transition-colors hover:text-foreground"
-                >
-                  {link.label}
-                </a>
-              ),
-            )}
-          </div>
-
-          <div className="ml-auto hidden items-center gap-2 sm:flex">
-            <Show when="signed-in">
-              <Button
-                render={<Link to="/dashboard" />}
-                variant="default"
-                size="sm"
-              >
-                Open dashboard
-              </Button>
-              <UserButton />
-            </Show>
-            <Show when="signed-out">
-              <SignInButton>
-                <Button variant="default" size="sm">
-                  Sign in
-                </Button>
-              </SignInButton>
-            </Show>
-          </div>
-        </nav>
-      </header>
+      <AppHeader />
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-10 sm:pt-16">
         {/* Hero */}
