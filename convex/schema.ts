@@ -78,6 +78,65 @@ const schema = defineSchema({
   })
     .index("by_project_seq", ["projectId", "seq"])
     .index("by_project", ["projectId"]),
+
+  // Firecrawl screenshot jobs. A mutation schedules an internal action that
+  // calls Firecrawl's /scrape endpoint with format: screenshot. The action runs
+  // in the background; the client polls via the `list` query to see when the
+  // screenshot is ready.
+  projectScrapes: defineTable({
+    projectId: v.id("projects"),
+    url: v.string(),
+    status: v.union(
+      v.literal("scheduled"),
+      v.literal("running"),
+      v.literal("completed"),
+      v.literal("failed")
+    ),
+    // The Firecrawl screenshot URL (expires after 24h). Populated on completion.
+    screenshotUrl: v.optional(v.string()),
+    // Convex storage ID of the persisted screenshot. Populated once the action
+    // downloads the Firecrawl URL and stores it in Convex File Storage.
+    storageId: v.optional(v.id("_storage")),
+    // The page title extracted by Firecrawl.
+    title: v.optional(v.string()),
+    // Markdown content of the page (optional, for future use).
+    markdown: v.optional(v.string()),
+    // Error message if status is "failed".
+    error: v.optional(v.string()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_project_created", ["projectId", "createdAt"]),
+
+  // Scrape permissions — a separate access list from `projectMembers`.
+  // Grants a specific user (or email, for pending invites) the ability to
+  // trigger Firecrawl screenshots for a project. The project owner always has
+  // scrape permission implicitly; this table is for granting it to others
+  // without giving them project edit access.
+  scrapePermissions: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    grantedBy: v.string(),
+    grantedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_user", ["userId"])
+    .index("by_project_user", ["projectId", "userId"]),
+
+  // Pending requests from users who want scrape access but don't have it.
+  // The project owner reviews these (approve/deny) — mirrors the
+  // `pendingApprovals` flow for room creation.
+  scrapePermissionRequests: defineTable({
+    projectId: v.id("projects"),
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    requestedAt: v.number(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_user", ["userId"])
+    .index("by_project_user", ["projectId", "userId"]),
 });
 
 export default schema;

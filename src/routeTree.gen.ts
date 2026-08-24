@@ -14,6 +14,8 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ProjectIdRouteImport } from './routes/project.$id'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
+import { Route as ProjectIdIndexRouteImport } from './routes/project.$id/index'
+import { Route as ProjectIdScrapeRouteImport } from './routes/project.$id/scrape'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,42 +42,78 @@ const SignInSplatRoute = SignInSplatRouteImport.update({
   path: '/sign-in/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProjectIdIndexRoute = ProjectIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProjectIdRoute,
+} as any)
+const ProjectIdScrapeRoute = ProjectIdScrapeRouteImport.update({
+  id: '/scrape',
+  path: '/scrape',
+  getParentRoute: () => ProjectIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
-  '/project/$id': typeof ProjectIdRoute
+  '/project/$id': typeof ProjectIdRouteWithChildren
   '/sign-in/$': typeof SignInSplatRoute
+  '/project/$id/scrape': typeof ProjectIdScrapeRoute
+  '/project/$id/': typeof ProjectIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
-  '/project/$id': typeof ProjectIdRoute
   '/sign-in/$': typeof SignInSplatRoute
+  '/project/$id/scrape': typeof ProjectIdScrapeRoute
+  '/project/$id': typeof ProjectIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/dashboard': typeof DashboardRoute
-  '/project/$id': typeof ProjectIdRoute
+  '/project/$id': typeof ProjectIdRouteWithChildren
   '/sign-in/$': typeof SignInSplatRoute
+  '/project/$id/scrape': typeof ProjectIdScrapeRoute
+  '/project/$id/': typeof ProjectIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/dashboard' | '/project/$id' | '/sign-in/$'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/dashboard'
+    | '/project/$id'
+    | '/sign-in/$'
+    | '/project/$id/scrape'
+    | '/project/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/dashboard' | '/project/$id' | '/sign-in/$'
-  id: '__root__' | '/' | '/admin' | '/dashboard' | '/project/$id' | '/sign-in/$'
+  to:
+    | '/'
+    | '/admin'
+    | '/dashboard'
+    | '/sign-in/$'
+    | '/project/$id/scrape'
+    | '/project/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/dashboard'
+    | '/project/$id'
+    | '/sign-in/$'
+    | '/project/$id/scrape'
+    | '/project/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   DashboardRoute: typeof DashboardRoute
-  ProjectIdRoute: typeof ProjectIdRoute
+  ProjectIdRoute: typeof ProjectIdRouteWithChildren
   SignInSplatRoute: typeof SignInSplatRoute
 }
 
@@ -116,16 +154,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/project/$id/': {
+      id: '/project/$id/'
+      path: '/'
+      fullPath: '/project/$id/'
+      preLoaderRoute: typeof ProjectIdIndexRouteImport
+      parentRoute: typeof ProjectIdRoute
+    }
+    '/project/$id/scrape': {
+      id: '/project/$id/scrape'
+      path: '/scrape'
+      fullPath: '/project/$id/scrape'
+      preLoaderRoute: typeof ProjectIdScrapeRouteImport
+      parentRoute: typeof ProjectIdRoute
+    }
   }
 }
+
+interface ProjectIdRouteChildren {
+  ProjectIdScrapeRoute: typeof ProjectIdScrapeRoute
+  ProjectIdIndexRoute: typeof ProjectIdIndexRoute
+}
+
+const ProjectIdRouteChildren: ProjectIdRouteChildren = {
+  ProjectIdScrapeRoute: ProjectIdScrapeRoute,
+  ProjectIdIndexRoute: ProjectIdIndexRoute,
+}
+
+const ProjectIdRouteWithChildren = ProjectIdRoute._addFileChildren(
+  ProjectIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   DashboardRoute: DashboardRoute,
-  ProjectIdRoute: ProjectIdRoute,
+  ProjectIdRoute: ProjectIdRouteWithChildren,
   SignInSplatRoute: SignInSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireEdit, requireAccess } from "./access";
 import { getClerkUserId, ensureUser } from "./auth";
+import { validateDrawChanges } from "./drawRestriction";
 
 /**
  * Realtime collaboration op-log (Phase 4).
@@ -68,6 +69,12 @@ export const push = mutation({
       diff = JSON.parse(args.changes);
     } catch {
       throw new Error("Invalid changes payload");
+    }
+
+    // Draw-only restriction for unapproved users.
+    const restricted = await validateDrawChanges(ctx, diff);
+    if (restricted) {
+      throw new Error(restricted);
     }
 
     // Assign the next seq for this project.

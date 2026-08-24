@@ -1,27 +1,25 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
 import { useConvexQuery } from '@convex-dev/react-query'
 import { api } from 'convex/_generated/api'
 import { useRequireAuth } from '@/lib/use-require-auth'
-import { useConvexTldrawStore } from '@/lib/use-convex-tldraw-store'
-import { Canvas } from '@/components/Canvas'
 import { SharePanel } from '@/components/SharePanel'
 import { Loader2, Sparkles, ArrowLeft, CloudOff } from 'lucide-react'
 
+/**
+ * Layout route for /project/$id — handles auth and project loading, then
+ * renders the child route (canvas or scrape page) via <Outlet />.
+ */
 export const Route = createFileRoute('/project/$id')({
-  component: ProjectPage,
+  component: ProjectLayout,
 })
 
-function ProjectPage() {
+function ProjectLayout() {
   const { id } = Route.useParams()
   const authed = useRequireAuth()
   const project = useConvexQuery(
     api.projects.get,
     typeof document !== 'undefined' ? { id: id as any } : 'skip'
   )
-
-  // The hook borrows a Convex store; it manages the store lifecycle and
-  // persistence. The hook handles a still-loading project.
-  const tldrawStore = useConvexTldrawStore(project)
 
   if (!authed) {
     return null
@@ -63,7 +61,7 @@ function ProjectPage() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
-      {/* Top bar */}
+      {/* Top bar — shared across all project sub-pages */}
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-4">
         <Link
           to="/dashboard"
@@ -73,21 +71,30 @@ function ProjectPage() {
           Rooms
         </Link>
         <span className="h-5 w-px bg-border" />
-        <span className="inline-flex items-center gap-2 text-sm font-semibold">
+        <Link
+          to="/project/$id"
+          params={{ id }}
+          className="inline-flex items-center gap-2 text-sm font-semibold hover:underline"
+        >
           <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Sparkles className="size-3.5" />
           </span>
           {project.name}
-        </span>
-        <div className="ml-auto">
+        </Link>
+        <div className="ml-auto flex items-center gap-2">
+          <Link
+            to="/project/$id/scrape"
+            params={{ id }}
+            className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Scrape
+          </Link>
           <SharePanel project={project} />
         </div>
       </header>
 
-      {/* Canvas */}
-      <div className="min-h-0 flex-1">
-        <Canvas tldrawStore={tldrawStore} role={project.role} />
-      </div>
+      {/* Child route content */}
+      <Outlet />
     </div>
   )
 }

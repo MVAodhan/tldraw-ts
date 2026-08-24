@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
-import { isAdmin as isAdminFn } from "./accessConfig";
+import { isAdmin as isAdminFn, isEmailApproved } from "./accessConfig";
 import { getClerkIdentity } from "./auth";
 
 /**
@@ -16,6 +16,14 @@ export const isAdmin = query({
   args: {},
   handler: async (ctx) => {
     return await isAdminFn(ctx);
+  },
+});
+
+/** Whether the given email is in the approved allowlist. Callable from actions. */
+export const isEmailApprovedQuery = query({
+  args: { email: v.string() },
+  handler: async (ctx, args) => {
+    return await isEmailApproved(ctx, args.email);
   },
 });
 

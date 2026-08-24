@@ -20,6 +20,7 @@
     "@convex-dev/react-query": "^0.1.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/markdown": "^0.0.13",
     "@tanstack/react-devtools": "latest",
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-router": "latest",

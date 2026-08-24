@@ -27,10 +27,6 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await ensureUser(ctx);
-    // Only approved users can create rooms.
-    if (!(await isApprovedUser(ctx))) {
-      throw new Error("You're not approved to create rooms yet");
-    }
     const name = args.name.trim();
     if (!name) {
       throw new Error("Name is required");

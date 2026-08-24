@@ -37,10 +37,6 @@ function Dashboard() {
     typeof document !== 'undefined' ? {} : 'skip'
   )
   const approved = useIsApproved()
-  const hasPending = useConvexQuery(
-    api.admin.hasPendingApproval,
-    typeof document !== 'undefined' ? {} : 'skip'
-  )
   const requestApproval = useConvexMutation(api.admin.requestApproval)
   const [requesting, setRequesting] = useState(false)
   const [requestMsg, setRequestMsg] = useState<string | null>(null)
@@ -87,25 +83,24 @@ function Dashboard() {
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-          {/* New project form — only approved users can create rooms */}
-          {approved === false ? (
-            <div className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1">
-              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
-                <Plus className="size-4 text-primary" />
-                New room
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                You can view rooms you&apos;re invited to, but you need to be
-                approved before you can create your own.
-              </p>
-              <div className="mt-4">
-                {hasPending ? (
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Your request is pending approval.
-                  </p>
-                ) : (
+          {/* New project form — everyone can create rooms */}
+          <form
+            onSubmit={handleCreate}
+            className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1"
+          >
+            <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+              <Plus className="size-4 text-primary" />
+              New room
+            </h2>
+            {approved === false && (
+              <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm text-amber-600">
+                <p>
+                  You can create rooms, but you&apos;re in draw-only mode until an
+                  admin approves your email.
+                </p>
+                <div className="mt-2">
                   <Button
-                    variant="default"
+                    variant="outline"
                     size="sm"
                     disabled={requesting}
                     onClick={async () => {
@@ -126,24 +121,15 @@ function Dashboard() {
                     {requesting && <Loader2 className="size-4 animate-spin" />}
                     Request access
                   </Button>
-                )}
-                {requestMsg && (
-                  <p className="mt-2 text-sm font-medium text-muted-foreground">
-                    {requestMsg}
-                  </p>
-                )}
+                  {requestMsg && (
+                    <span className="ml-2 text-sm font-medium text-muted-foreground">
+                      {requestMsg}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={handleCreate}
-              className="order-2 h-fit rounded-2xl border border-border bg-card p-6 lg:order-1"
-            >
-              <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
-                <Plus className="size-4 text-primary" />
-                New room
-              </h2>
-              <div className="space-y-4">
+            )}
+            <div className="space-y-4">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="name"
@@ -183,7 +169,6 @@ function Dashboard() {
                 </Button>
               </div>
             </form>
-          )}
 
           {/* Project list */}
           <div className="order-1 lg:order-2">

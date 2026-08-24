@@ -13,10 +13,12 @@ import type * as accessConfig from "../accessConfig.js";
 import type * as admin from "../admin.js";
 import type * as assets from "../assets.js";
 import type * as auth from "../auth.js";
+import type * as drawRestriction from "../drawRestriction.js";
 import type * as http from "../http.js";
 import type * as projectMembers from "../projectMembers.js";
 import type * as projectOps from "../projectOps.js";
 import type * as projects from "../projects.js";
+import type * as scrapes from "../scrapes.js";
 
 import type {
   ApiFromModules,
@@ -30,10 +32,12 @@ declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   assets: typeof assets;
   auth: typeof auth;
+  drawRestriction: typeof drawRestriction;
   http: typeof http;
   projectMembers: typeof projectMembers;
   projectOps: typeof projectOps;
   projects: typeof projects;
+  scrapes: typeof scrapes;
 }>;
 
 /**
